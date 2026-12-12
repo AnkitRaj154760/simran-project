@@ -1,0 +1,26 @@
+application_id,annual_income,employment_years,debt_to_income,credit_score,loan_amount,interest_rate,loan_purpose,home_ownership,previous_defaults,underwriter_notes,defaulted
+APP-501,72000,6,0.22,740,15000,8.5,debt_consolidation,MORTGAGE,0,"Strong repayment history and stable employment",0
+APP-502,38000,1,0.48,585,12000,19.4,credit_card,RENT,1,"High utilization and recent delinquency on revolving accounts",1
+APP-503,95000,10,0.18,780,25000,6.9,home_improvement,OWN,0,"Low leverage; verified liquid reserves",0
+APP-504,44000,2,0.39,620,18000,16.2,small_business,RENT,0,"Startup cash flow volatile; thin credit file",1
+APP-505,61000,4,0.29,690,10000,11.5,debt_consolidation,MORTGAGE,0,"Consistent income; moderate revolving balance",0
+APP-506,29500,0.5,0.56,,8500,22.8,medical,RENT,2,"No bureau score returned; urgent medical expense financing",1
+APP-507,118000,12,0.15,805,35000,6.2,home_improvement,OWN,0,"Prime borrower; long tenure with primary employer",0
+APP-508,52000,3,0.35,650,14000,14.0,auto,RENT,0,"Acceptable DTI; minor late payment 3 years ago",0
+APP-509,41000,1.5,0.44,605,16000,18.9,debt_consolidation,RENT,1,"Requested high loan relative to net income",1
+APP-510,83000,8,0.24,725,20000,9.2,major_purchase,MORTGAGE,0,"Solid credit profile; verified W2 income",0
+APP-511,34000,2,0.51,590,9000,21.0,credit_card,RENT,1,"Repeated balance transfers; elevated default risk",1
+APP-512,67000,5,0.27,705,12500,10.8,debt_consolidation,MORTGAGE,0,"Steady paycheck; paying down consolidated cards",0
+APP-513,142000,15,0.12,815,40000,5.9,small_business,OWN,0,"Established profitable practice with strong collateral",0
+APP-514,47500,3,0.41,,11000,16.8,moving,RENT,0,"Bureau timeout during pull; manual income verification completed",0
+APP-515,58000,5,0.31,675,15500,12.4,debt_consolidation,MORTGAGE,0,"Stable profile; moderate DTI",0
+APP-516,31000,0.8,0.59,560,13000,24.5,other,RENT,2,"Multiple recent credit inquiries and prior charge-off",1
+APP-517,76000,7,0.21,750,18000,8.1,home_improvement,MORTGAGE,0,"Low debt burden; clean payment record",0
+APP-518,49000,2,0.38,635,10000,15.3,auto,RENT,0,"Short tenure at current job; modest savings",0
+APP-519,88000,9,0.20,760,22000,7.8,debt_consolidation,OWN,0,"Very low risk score; verified assets",0
+APP-520,39500,1,0.46,600,14500,19.9,small_business,RENT,1,"High debt load and seasonal revenue uncertainty",1
+APP-521,64000,6,0.26,710,16000,10.2,debt_consolidation,MORTGAGE,0,"Good repayment history",0
+APP-522,55000,4,0.33,665,12000,13.1,medical,RENT,0,"Steady employment; manageable installment burden",0
+APP-523,105000,11,0.16,790,30000,6.5,home_improvement,OWN,0,"Prime credit tier; zero derogatory marks",0
+APP-524,43000,2,0.43,615,15000,17.5,credit_card,RENT,0,"Rising utilization over past 6 months",1
+APP-525,71000,7,0.25,730,17500,8.9,major_purchase,MORTGAGE,0,"Strong credit score and healthy DTI",0
