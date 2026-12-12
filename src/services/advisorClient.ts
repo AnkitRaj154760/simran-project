@@ -1,16 +1,9 @@
-import { GoogleGenAI } from '@google/genai';
+import { RECOMMENDED_GEMINI_MODELS } from '../../shared/geminiPrompt';
 import {
-  ADVISOR_RESPONSE_JSON_SCHEMA,
-  ADVISOR_SYSTEM_INSTRUCTION,
-  DEFAULT_GEMINI_MODEL,
-  RECOMMENDED_GEMINI_MODELS,
-  buildAdvisorPrompt,
-  buildChatSystemPrompt,
-  buildModelFallbackOrder,
-  extractJsonText,
-  isModelNotFoundError,
-  validateAdvisorReport,
-} from '../../shared/geminiPrompt';
+  generateAdvisorWithKey,
+  generateChatWithKey,
+  listLiveGeminiModels,
+} from '../../shared/geminiRunner';
 import type {
   AdvisorApiResponse,
   AdvisorReport,
@@ -50,74 +43,10 @@ export async function fetchAvailableModels(customApiKey?: string): Promise<strin
   }
 
   if (customApiKey?.trim()) {
-    const ai = new GoogleGenAI({ apiKey: customApiKey.trim() });
-    const pager = await ai.models.list();
-    const names: string[] = [];
-    for await (const model of pager) {
-      const rawName = model.name?.replace(/^models\//, '') ?? '';
-      if (rawName.startsWith('gemini') && !rawName.includes('embedding')) {
-        names.push(rawName);
-      }
-    }
-    if (names.length > 0) return names;
+    return await listLiveGeminiModels(customApiKey.trim());
   }
 
   return [...RECOMMENDED_GEMINI_MODELS];
-}
-
-async function callClientGeminiRecommend(params: {
-  profile: DatasetProfile;
-  businessGoal?: string;
-  model?: string;
-  apiKey: string;
-}): Promise<AdvisorApiResponse> {
-  const ai = new GoogleGenAI({ apiKey: params.apiKey });
-  const prompt = buildAdvisorPrompt(params.profile, params.businessGoal);
-  const candidateModels = buildModelFallbackOrder(params.model, DEFAULT_GEMINI_MODEL);
-  const startedAt = Date.now();
-  let lastError: unknown;
-
-  for (const modelName of candidateModels) {
-    try {
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: {
-          systemInstruction: ADVISOR_SYSTEM_INSTRUCTION,
-          temperature: 0.25,
-          responseMimeType: 'application/json',
-          responseJsonSchema: ADVISOR_RESPONSE_JSON_SCHEMA as unknown as Record<string, unknown>,
-        },
-      });
-      const rawText = response.text ?? '';
-      const parsed = JSON.parse(extractJsonText(rawText));
-      const report = validateAdvisorReport(parsed);
-      const usage = response.usageMetadata;
-
-      return {
-        report,
-        meta: {
-          modelUsed: modelName,
-          latencyMs: Date.now() - startedAt,
-          promptTokens: usage?.promptTokenCount,
-          outputTokens: usage?.candidatesTokenCount,
-          totalTokens: usage?.totalTokenCount,
-          generatedAt: new Date().toISOString(),
-          mode: 'client',
-          promptPayloadPreview: prompt,
-          rawResponsePreview: rawText,
-        },
-      };
-    } catch (err) {
-      lastError = err;
-      if (isModelNotFoundError(err)) continue;
-      throw err;
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error('Unable to generate recommendations from Gemini.');
 }
 
 export async function requestAdvisorRecommendations(params: {
@@ -153,13 +82,13 @@ export async function requestAdvisorRecommendations(params: {
       return data as AdvisorApiResponse;
     }
 
-    // Static hosting fallback (e.g. GitHub Pages / static Vite preview returning HTML 404)
     if (params.customApiKey?.trim()) {
-      return await callClientGeminiRecommend({
+      return await generateAdvisorWithKey({
+        apiKey: params.customApiKey.trim(),
         profile: params.profile,
         businessGoal: params.businessGoal,
-        model: params.model,
-        apiKey: params.customApiKey.trim(),
+        preferredModel: params.model,
+        mode: 'client',
       });
     }
 
@@ -167,15 +96,13 @@ export async function requestAdvisorRecommendations(params: {
       'Backend API route /api/recommend is unavailable. Enter a Gemini API key in API Settings to run directly from your browser.'
     );
   } catch (err) {
-    if (
-      err instanceof TypeError &&
-      params.customApiKey?.trim()
-    ) {
-      return await callClientGeminiRecommend({
+    if (err instanceof TypeError && params.customApiKey?.trim()) {
+      return await generateAdvisorWithKey({
+        apiKey: params.customApiKey.trim(),
         profile: params.profile,
         businessGoal: params.businessGoal,
-        model: params.model,
-        apiKey: params.customApiKey.trim(),
+        preferredModel: params.model,
+        mode: 'client',
       });
     }
     throw err;
@@ -226,35 +153,12 @@ export async function requestDatasetChat(params: {
     throw new Error('Unable to reach /api/chat and no client Gemini API key is set.');
   }
 
-  const ai = new GoogleGenAI({ apiKey: params.customApiKey.trim() });
-  const systemPrompt = buildChatSystemPrompt(params.profile, JSON.stringify(params.report));
-  const historyText = params.messages
-    .slice(-8)
-    .map((m) => `${m.role === 'user' ? 'User' : 'Advisor'}: ${m.content}`)
-    .join('\n\n');
-  const fullPrompt = historyText
-    ? `${historyText}\n\nUser: ${params.question}`
-    : params.question;
-
-  const candidateModels = buildModelFallbackOrder(params.model, DEFAULT_GEMINI_MODEL);
-  let lastError: unknown;
-  for (const modelName of candidateModels) {
-    try {
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents: fullPrompt,
-        config: { systemInstruction: systemPrompt, temperature: 0.3 },
-      });
-      return {
-        reply: response.text?.trim() || 'No response generated.',
-        modelUsed: modelName,
-      };
-    } catch (err) {
-      lastError = err;
-      if (isModelNotFoundError(err)) continue;
-      throw err;
-    }
-  }
-
-  throw lastError instanceof Error ? lastError : new Error('Failed to get Gemini reply.');
+  return await generateChatWithKey({
+    apiKey: params.customApiKey.trim(),
+    profile: params.profile,
+    report: params.report,
+    messages: params.messages,
+    question: params.question,
+    preferredModel: params.model,
+  });
 }

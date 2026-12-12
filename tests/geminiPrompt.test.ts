@@ -4,8 +4,11 @@ import {
   ADVISOR_SYSTEM_INSTRUCTION,
   buildAdvisorPrompt,
   extractJsonText,
+  formatGeminiError,
+  isRetryableModelError,
   validateAdvisorReport,
 } from '../shared/geminiPrompt';
+import { runWithGeminiFallback } from '../shared/geminiRunner';
 import { SAMPLE_DATASETS } from '../src/data/sampleDatasets';
 import { parseRawDataset } from '../src/engine/fileParser';
 import { profileDataset } from '../src/engine/profiler';
@@ -62,5 +65,34 @@ describe('geminiPrompt', () => {
     expect(validated.analyticalObjectives).toEqual([]);
 
     expect(() => validateAdvisorReport({})).toThrow(/missing required advisory report fields/);
+  });
+
+  it('recognizes 503 UNAVAILABLE, 429, and 404 errors as retryable and fails over cleanly', async () => {
+    const err503 = new Error(
+      '{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'
+    );
+    const err401 = new Error('{"error":{"code":401,"message":"API key not valid."}}');
+
+    expect(isRetryableModelError(err503)).toBe(true);
+    expect(isRetryableModelError(err401)).toBe(false);
+    expect(formatGeminiError(err503, ['m1', 'm2'])).toContain('503 UNAVAILABLE');
+    expect(formatGeminiError(err503, ['m1', 'm2'])).toContain('m1, m2');
+
+    const attempts: string[] = [];
+    const res = await runWithGeminiFallback({
+      apiKey: 'dummy-test-key',
+      preferredModel: 'gemini-4-hydrogen',
+      execute: async (_ai, modelName) => {
+        attempts.push(modelName);
+        if (modelName === 'gemini-4-hydrogen') {
+          throw err503;
+        }
+        return `ok:${modelName}`;
+      },
+    });
+
+    expect(attempts).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+    expect(res.modelUsed).toBe('gemini-3.8-flash');
+    expect(res.result).toBe('ok:gemini-3.8-flash');
   });
 });

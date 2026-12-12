@@ -2,10 +2,10 @@ import type { AdvisorReport, DatasetProfile } from './types.js';
 
 export const RECOMMENDED_GEMINI_MODELS = [
   'gemini-4-hydrogen',
-  'gemini-4-neon',
   'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
   'gemini-2.5-flash',
+  'gemini-4-neon',
 ] as const;
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
@@ -29,6 +29,49 @@ export function isModelNotFoundError(err: unknown): boolean {
     msg.toLowerCase().includes('not found') ||
     msg.toLowerCase().includes('not supported for generatecontent')
   );
+}
+
+export function isRetryableModelError(err: unknown): boolean {
+  if (isModelNotFoundError(err)) return true;
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('unavailable') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('429') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('rate limit') ||
+    msg.includes('quota') ||
+    msg.includes('"code":500') ||
+    msg.includes('status":500')
+  );
+}
+
+export function formatGeminiError(err: unknown, attemptedModels: string[] = []): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  let readable = raw;
+
+  try {
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]) as {
+        error?: { code?: number; message?: string; status?: string };
+      };
+      if (parsed?.error?.message) {
+        const prefix = parsed.error.code ? `${parsed.error.code} ${parsed.error.status || ''}`.trim() : '';
+        readable = prefix ? `${prefix}: ${parsed.error.message}` : parsed.error.message;
+      }
+    }
+  } catch {
+    // Keep original message if not JSON
+  }
+
+  if (attemptedModels.length > 1 && isRetryableModelError(err)) {
+    return `${readable} (Automatically tried fallback models: ${attemptedModels.join(', ')}. Please wait a few seconds and click Retry, or switch models in API Settings.)`;
+  }
+
+  return readable;
 }
 
 export function extractJsonText(rawText: string): string {
